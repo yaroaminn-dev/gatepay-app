@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GATEPAY</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>:root{--navy:#0a1a3f;--blue:#2457e6;--green:#10b981;--bg:#f3f6fc;--card:#fff;--tx:#0f1b3a;--mu:#6b7794}
+*{box-sizing:border-box;margin:0}body{font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding:0 0 76px}
+.hd{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:20px 16px 56px;border-radius:0 0 28px 28px}.hd small{opacity:.75}
+.bal{margin:-40px 14px 12px;background:var(--card);border-radius:20px;padding:16px;box-shadow:0 8px 24px #0a1a3f1f}.bal b{font-size:30px;color:var(--navy)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 14px 12px}.s{background:var(--card);border-radius:16px;padding:12px}.s b{display:block;font-size:18px}.s span,.mu{color:var(--mu);font-size:13px}
+.c{background:var(--card);border-radius:18px;padding:14px;margin:0 14px 12px}h3{margin:14px 16px 8px;font-size:16px}.c h3{margin:0 0 8px}
+button{border:0;border-radius:12px;padding:10px 14px;font:600 14px inherit;background:var(--green);color:#fff}button.b{background:var(--blue)}button:disabled{opacity:.5}
+input{width:100%;padding:11px;border:1px solid #d6ddee;border-radius:12px;font:inherit;margin:4px 0}.r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f8}.r:last-child{border:0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e3e8f4;padding:6px 0 max(6px,env(safe-area-inset-bottom))}nav a{flex:1;text-align:center;font-size:12px;color:var(--mu);padding:6px 0}nav a.on{color:var(--blue);font-weight:700}nav i{display:block;font-style:normal;font-size:20px}
+.p{display:none}.p.on{display:block}.pos{color:var(--green)}.neg{color:#d64545}.m1{background:#f6c64a}.m2{background:#c9d1dc}.m3{background:#d99a63}.medal{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#3a2a00}
+#t{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:9;max-width:90%}</style></head><body>
+<div id="t"></div><div class="hd"><small id="wel"></small><h2 id="nm">GATEPAY</h2></div>
+<div id="app"><p class="c mu" style="margin-top:20px">Loading…</p></div>
+<nav><a data-p="d" class="on"><i>🏠</i>Home</a><a data-p="k"><i>✅</i>Tasks</a><a data-p="i"><i>🎁</i>Invite</a><a data-p="l"><i>🏆</i>Leaders</a><a data-p="u"><i>👤</i>Profile</a></nav>
+<script>
+const W=Telegram.WebApp;W.ready();W.expand();let D,P='d';const $=s=>document.querySelector(s),N=n=>'₦'+(+n).toLocaleString('en-NG',{maximumFractionDigits:2});
+const dev=[navigator.userAgent,screen.width+'x'+screen.height,Intl.DateTimeFormat().resolvedOptions().timeZone].join('|');
+const api=async(u,b)=>{const r=await fetch('/api/'+u,{method:b?'POST':'GET',headers:{'content-type':'application/json','x-init':W.initData,'x-dev':dev},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw Error(j.e||'Failed');return j};
+const toast=m=>{const t=$('#t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800)};
+const act=async(u,b,ok)=>{try{const r=await api(u,b);toast(ok(r));await load()}catch(e){toast(e.message)}};
+async function load(){try{D=await api('me');render()}catch(e){$('#app').innerHTML='<p class="c neg">'+e.message+'</p><p class="c"><button class="b" onclick="load()">Retry</button></p>'}}
+const tx=()=>D.txs.map(t=>`<div class="r"><div>${t.note||t.type}<br><span class="mu">${new Date(t.created_at).toLocaleDateString()}</span></div><b class="${t.amount>0?'pos':'neg'}">${t.amount>0?'+':''}${N(t.amount)}</b></div>`).join('')||'<p class="mu">No transactions yet</p>';
+const task=t=>`<div class="r"><div><b>${t.title}</b><br><span class="mu">${t.descr||''}</span></div><div>${t.done?'<span class="pos">Done ✓</span>':`<button class="b" onclick="go(${t.id})">${N(t.reward)}</button>`}</div></div>`;
+window.go=id=>{const t=D.tasks.find(x=>x.id==id);if(t.url){t.url.includes('t.me')?W.openTelegramLink(t.url):W.openLink(t.url)}toast('Complete the task, then tap again to verify');const b=event.target;b.textContent='Verify';b.className='';b.onclick=()=>act('tasks/'+id+'/claim',{},r=>'+'+N(r.reward))};
+function render(){const{user:u,stats:s,settings:c}=D;$('#nm').textContent=c.app_name;$('#wel').textContent=c.welcome+', '+(u.first_name||'');
+ const V={d:`<div class="bal"><span class="mu">Available balance</span><br><b>${N(u.balance)}</b></div><div class="g"><div class="s"><b>${N(u.total_earned)}</b><span>Total earned</span></div><div class="s"><b>${s.ref.ok}</b><span>Referrals</span></div><div class="s"><b>${s.done}</b><span>Tasks done</span></div><div class="s"><b>🔥 ${u.streak}</b><span>Day streak</span></div></div>
+ <div class="c"><h3>Daily check-in</h3><button ${s.checkedIn?'disabled':''} onclick="act('checkin',{},r=>'+'+N(r.amt)+' · day '+r.st)">${s.checkedIn?'Come back tomorrow':'Claim '+N(c.checkin)}</button></div>
+ <h3>Featured tasks</h3><div class="c">${D.tasks.slice(0,3).map(task).join('')||'<p class="mu">No tasks right now</p>'}</div><h3>Recent activity</h3><div class="c">${tx()}</div>`,
+ k:`<h3>Tasks</h3><div class="c">${D.tasks.map(task).join('')||'<p class="mu">No tasks right now</p>'}</div><h3>Promo code</h3><div class="c"><input id="pc" placeholder="Enter code"><button class="b" onclick="act('promo',{code:pc.value},r=>'+'+N(r.reward))">Redeem</button></div>`,
+ i:`<h3>Invite and earn</h3><div class="c"><p>Earn ${N(c.ref)} when a friend joins and completes a task.</p><input readonly value="${D.link}"><button onclick="navigator.clipboard.writeText(D.link);toast('Link copied')">Copy</button> <button class="b" onclick="W.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(D.link))">Share</button><p class="mu" style="margin-top:10px">${s.ref.total} invited · ${s.ref.ok} qualified</p></div>`,
+ l:`<h3>Top earners</h3><div class="c">${D.top.map((x,i)=>`<div class="r"><div style="display:flex;gap:10px;align-items:center"><span class="medal m${i+1}">${i+1}</span>${x.username?'@'+x.username:x.first_name}</div><b>${N(x.e)}</b></div>`).join('')||'<p class="mu">Leaderboard is empty or hidden</p>'}</div>`,
+ u:`<h3>Profile</h3><div class="c"><div class="r"><span>Username</span><b>@${u.username||'—'}</b></div><div class="r"><span>Telegram ID</span><b>${u.tg_id}</b></div><div class="r"><span>Joined</span><b>${new Date(u.created_at).toLocaleDateString()}</b></div><div class="r"><span>Status</span><b>${u.status}</b></div></div>
+ <h3>Withdraw</h3><div class="c"><p class="mu">Min ${N(c.min_wd)} · Max ${N(c.max_wd)} · Fee ${N(c.fee)}. Requests are reviewed by an admin.</p><input id="wa" type="number" placeholder="Amount"><input id="wb" placeholder="Bank name"><input id="wn" placeholder="Account number" maxlength="10" inputmode="numeric"><input id="wm" placeholder="Account name"><button class="b" onclick="act('withdraw',{amount:wa.value,bank:wb.value,acct_no:wn.value,acct_name:wm.value},()=>'Request sent for review')">Request withdrawal</button></div>
+ <h3>History</h3><div class="c">${tx()}</div><div class="c"><button class="b" onclick="W.openTelegramLink('${c.support}')">Contact support</button><p class="mu" style="margin-top:8px">We store your Telegram ID and a hashed device signature only to prevent duplicate accounts.</p></div>`};
+ $('#app').innerHTML=Object.entries(V).map(([k,v])=>`<div class="p ${k==P?'on':''}" id="p${k}">${v}</div>`).join('')}
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{P=a.dataset.p;document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x==a));document.querySelectorAll('.p').forEach(p=>p.classList.toggle('on',p.id=='p'+P))});
+load();setInterval(()=>{if(!document.hidden&&!document.activeElement.matches('input'))load()},30000);
+</script></body></html>
