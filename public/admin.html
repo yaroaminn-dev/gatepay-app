@@ -21,4 +21,5 @@ const saveT=()=>A('tasks',{title:t_title.value,descr:t_descr.value,url:t_url.val
 const saveP=()=>A('promos',{code:c_code.value.toUpperCase(),reward:c_reward.value,max_uses:c_max_uses.value,per_user:c_per_user.value||1,expires_at:c_expires_at.value,active:true}).then(()=>V('promos'));
 const W=(id,action)=>{const b={action};if(action=='reject')b.reason=prompt('Reason');if(action=='paid')b.payment_ref=prompt('Payment reference');A('withdrawals/'+id,b).then(()=>V('withdrawals'))};
 const S=()=>{const b={};document.querySelectorAll('[data-k]').forEach(i=>b[i.dataset.k]=i.value);A('settings',b).then(()=>alert('Saved'))};
+if(location.hash.startsWith('#tg=')){const init=decodeURIComponent(location.hash.slice(4));history.replaceState(null,'','/admin.html');fetch('/admin/tg-login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({init})}).then(r=>r.json()).then(j=>{if(j.token){T=j.token;nav.style.display='';V('stats')}else alert(j.e||'Not an admin')})}
 </script></body></html>

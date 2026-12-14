@@ -11,6 +11,7 @@ function parse(init){const p=new URLSearchParams(init),h=p.get('hash');p.delete(
  const ok=crypto.timingSafeEqual(hm(hm('WebAppData',E.BOT_TOKEN),c),Buffer.from(h||'','hex').length===32?Buffer.from(h,'hex'):Buffer.alloc(32));
  if(!ok||Date.now()/1000-(+p.get('auth_date')||0)>86400)return null;
  return{u:JSON.parse(p.get('user')),sp:p.get('start_param')}}
+const isTgAdmin=u=>(E.ADMIN_TG_IDS||'').split(',').map(s=>s.trim()).includes(String(u.id))||!!(E.ADMIN_TG_USERNAME&&u.username&&u.username.toLowerCase()===E.ADMIN_TG_USERNAME.toLowerCase());
 async function auth(req,res,next){try{
  const a=parse(req.get('x-init')||'');if(!a)return res.status(401).json({e:'Open this app from Telegram'});
  const s=await S();if(s.maintenance==='1')return res.status(503).json({e:'Under maintenance'});
@@ -20,7 +21,7 @@ async function auth(req,res,next){try{
   if(m&&+m[1]!==a.u.id){const [r]=await q('select id,device_hash from users where tg_id=$1',[+m[1]]);if(r&&r.device_hash!==dh)ref=r.id}
   [u]=await q('insert into users(tg_id,username,first_name,photo,ref_by,device_hash) values($1,$2,$3,$4,$5,$6) returning *',[a.u.id,a.u.username,a.u.first_name,a.u.photo_url,ref,dh])}
  if(u.status!=='active')return res.status(403).json({e:'Account '+u.status});
- req.u=u;req.s=s;next()}catch(e){console.error(e);res.status(500).json({e:'Server error'})}}
+ req.u=u;req.tgu=a.u;req.s=s;next()}catch(e){console.error(e);res.status(500).json({e:'Server error'})}}
 async function tr(fn){const c=await pool.connect();try{await c.query('begin');const r=await fn(c);await c.query('commit');return r}catch(e){await c.query('rollback');throw e}finally{c.release()}}
 const credit=(c,id,amt,type,note)=>c.query('update users set balance=balance+$1,total_earned=total_earned+case when $1>0 and $2<>\'adjust\' then $1 else 0 end where id=$3',[amt,type,id]).then(()=>c.query('insert into tx(user_id,type,amount,note) values($1,$2,$3,$4)',[id,type,amt,note]));
 async function refCheck(c,u,s){const [x]=(await c.query('select ref_by,ref_paid from users where id=$1 for update',[u.id])).rows;
@@ -33,7 +34,7 @@ app.get('/api/me',auth,async(req,res)=>{const {u,s}=req,id=u.id;
  s.lb_visible==='1'?q(`select u.username,u.first_name,u.photo,sum(t.amount)::float e from tx t join users u on u.id=t.user_id where t.amount>0 and t.type<>'adjust' and t.created_at>now()-($1||' days')::interval group by u.id order by e desc limit 3`,[s.lb_days]):[],
  q('select count(*)::int total,count(*) filter(where ref_paid)::int ok from users where ref_by=$1',[id])]);
  const today=new Date().toISOString().slice(0,10);
- res.json({user:{...u,device_hash:undefined},stats:{done:st.done,ref:rf,checkedIn:u.last_checkin&&u.last_checkin.toISOString?.().slice(0,10)===today||String(u.last_checkin).startsWith(today)},tasks,txs,top,link:`https://t.me/${E.BOT_USERNAME}?startapp=r${u.tg_id}`,
+ res.json({isAdmin:isTgAdmin(req.tgu),user:{...u,device_hash:undefined},stats:{done:st.done,ref:rf,checkedIn:u.last_checkin&&u.last_checkin.toISOString?.().slice(0,10)===today||String(u.last_checkin).startsWith(today)},tasks,txs,top,link:`https://t.me/${E.BOT_USERNAME}?startapp=r${u.tg_id}`,
  settings:{app_name:s.app_name,welcome:s.welcome,checkin:s.checkin_reward,ref:s.ref_reward,min_wd:s.min_wd,max_wd:s.max_wd,fee:s.wd_fee,support:s.support}})});
 app.post('/api/checkin',auth,async(req,res)=>{try{const r=await tr(async c=>{const [u]=(await c.query('select * from users where id=$1 for update',[req.u.id])).rows;
  const t=new Date().toISOString().slice(0,10),y=new Date(Date.now()-864e5).toISOString().slice(0,10),l=u.last_checkin?new Date(u.last_checkin.getTime()-u.last_checkin.getTimezoneOffset()*6e4).toISOString().slice(0,10):null;
@@ -61,6 +62,8 @@ const sign=u=>{const b=Buffer.from(JSON.stringify({u,x:Date.now()+36e5})).toStri
 function adm(req,res,next){const [b,s]=(req.get('x-admin')||'').split('.');try{if(b&&s&&crypto.timingSafeEqual(hm(E.ADMIN_SECRET,b),Buffer.from(s,'base64url'))){const d=JSON.parse(Buffer.from(b,'base64url'));if(d.x>Date.now()){req.a=d.u;return next()}}}catch{}res.status(401).json({e:'Admin login required'})}
 app.post('/admin/login',rl({windowMs:9e5,limit:10}),(req,res)=>{const ok=(a,b)=>a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
  if(ok(String(req.body.user),E.ADMIN_USER)&&ok(String(req.body.pass),E.ADMIN_PASS))return res.json({token:sign(E.ADMIN_USER)});res.status(401).json({e:'Wrong credentials'})});
+app.post('/admin/tg-login',rl({windowMs:9e5,limit:20}),(req,res)=>{try{const a=parse(String(req.body.init||''));if(!a)return res.status(401).json({e:'Open this from the Telegram app'});
+ if(!isTgAdmin(a.u))return res.status(403).json({e:'This Telegram account is not an admin'});res.json({token:sign('tg:'+(a.u.username||a.u.id))})}catch{res.status(401).json({e:'Invalid login'})}});
 const log=(a,action,d)=>q('insert into audit(actor,action,detail) values($1,$2,$3)',[a,action,JSON.stringify(d)]);
 app.get('/admin/stats',adm,async(req,res)=>res.json((await q(`select (select count(*) from users)::int users,(select count(*) from users where status<>'active')::int blocked,(select coalesce(sum(amount),0) from tx where amount>0 and type<>'adjust')::float earned,(select coalesce(sum(amount),0) from withdrawals where status='paid')::float paid,(select count(*) from withdrawals where status='pending')::int pending,(select count(*) from task_claims)::int claims,(select count(*) from users where ref_paid)::int refs`))[0]));
 app.get('/admin/users',adm,async(req,res)=>{const s='%'+(req.query.s||'')+'%';res.json(await q('select id,tg_id,username,first_name,balance,status,created_at from users where username ilike $1 or tg_id::text like $1 order by id desc limit 50',[s]))});
